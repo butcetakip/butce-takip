@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bütçe Takip</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    padding: 20px;
+    margin: 0;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    background: rgba(255,255,255,0.95);
+    padding: 20px;
+    border-radius: 15px;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    border-radius: 8px;
+    border: none;
+}
+
+button {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    cursor: pointer;
+}
+
+.card {
+    background: white;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 10px;
+}
+
+.summary {
+    background: linear-gradient(135deg, #43e97b, #38f9d7);
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>💰 Günlük & Aylık Bütçe Takip</h1>
+
+<h3>Aylık Gelir</h3>
+<input type="number" id="gelirInput" placeholder="Aylık gelir gir">
+<button onclick="gelirKaydet()">Geliri Kaydet</button>
+
+<h3>Ay Seç</h3>
+<input type="month" id="aySec" onchange="listele()">
+
+<h3>Harcama Ekle</h3>
+<input type="date" id="tarih">
+<input type="number" id="harcamaMiktar" placeholder="Harcama tutarı">
+<select id="kategori">
+<option>🍔 Yemek</option>
+<option>🚌 Ulaşım</option>
+<option>💡 Fatura</option>
+<option>🎮 Eğlence</option>
+<option>🛍 Alışveriş</option>
+<option>📦 Diğer</option>
+</select>
+<button onclick="harcamaEkle()">Harcama Kaydet</button>
+
+<h3>🥇 Altın Yatırımı</h3>
+<input type="date" id="yatirimTarih">
+<input type="number" id="yatirimMiktar" placeholder="Yatırım miktarı">
+<button onclick="yatirimEkle()">Yatırım Kaydet</button>
+
+<div class="card summary">
+<h3>📊 Aylık Özet</h3>
+<p>Aylık Gelir: <span id="gelirGoster">0</span> TL</p>
+<p>Toplam Harcama: <span id="toplamHarcama">0</span> TL</p>
+<p>Toplam Yatırım: <span id="toplamYatirim">0</span> TL</p>
+<p>Kalan Para: <span id="kalanPara">0</span> TL</p>
+</div>
+
+<h3>📋 Günlük Harcama Detayı</h3>
+<div id="liste"></div>
+
+<button onclick="verileriSil()">Tüm Verileri Sil</button>
+
+</div>
+
+<script>
+let gelir = Number(localStorage.getItem("gelir")) || 0;
+let harcamalar = JSON.parse(localStorage.getItem("harcamalar")) || [];
+let yatirimlar = JSON.parse(localStorage.getItem("yatirimlar")) || [];
+
+function gelirKaydet() {
+    let g = Number(document.getElementById("gelirInput").value);
+    if (g <= 0) return alert("Geçerli gelir gir!");
+    gelir = g;
+    localStorage.setItem("gelir", gelir);
+    listele();
+}
+
+function harcamaEkle() {
+    let tarih = document.getElementById("tarih").value;
+    let miktar = Number(document.getElementById("harcamaMiktar").value);
+    let kategori = document.getElementById("kategori").value;
+
+    if (!tarih || miktar <= 0) return alert("Bilgileri doğru gir!");
+
+    harcamalar.push({
+        id: Date.now(),
+        tarih,
+        miktar,
+        kategori
+    });
+
+    localStorage.setItem("harcamalar", JSON.stringify(harcamalar));
+    listele();
+}
+
+function harcamaSil(id) {
+    harcamalar = harcamalar.filter(h => h.id !== id);
+    localStorage.setItem("harcamalar", JSON.stringify(harcamalar));
+    listele();
+}
+
+function yatirimEkle() {
+    let tarih = document.getElementById("yatirimTarih").value;
+    let miktar = Number(document.getElementById("yatirimMiktar").value);
+    if (!tarih || miktar <= 0) return alert("Bilgileri doğru gir!");
+
+    yatirimlar.push({ tarih, miktar });
+    localStorage.setItem("yatirimlar", JSON.stringify(yatirimlar));
+    listele();
+}
+
+function listele() {
+    let secilenAy = document.getElementById("aySec").value;
+    let listeDiv = document.getElementById("liste");
+    listeDiv.innerHTML = "";
+
+    let toplamHarcama = 0;
+    let toplamYatirim = 0;
+    let gunlukToplam = {};
+
+    harcamalar.forEach(h => {
+        if (!secilenAy || h.tarih.startsWith(secilenAy)) {
+            toplamHarcama += h.miktar;
+            gunlukToplam[h.tarih] = (gunlukToplam[h.tarih] || 0) + h.miktar;
+
+            listeDiv.innerHTML += `
+            <div class="card">
+                📅 ${h.tarih}<br>
+                💸 ${h.miktar} TL<br>
+                🏷 ${h.kategori}<br>
+                <button onclick="harcamaSil(${h.id})">🗑 Sil</button>
+            </div>`;
+        }
+    });
+
+    Object.keys(gunlukToplam).forEach(tarih => {
+        listeDiv.innerHTML += `
+        <div class="card">
+            📊 ${tarih} Toplam Harcama: ${gunlukToplam[tarih]} TL
+        </div>`;
+    });
+
+    yatirimlar.forEach(y => {
+        if (!secilenAy || y.tarih.startsWith(secilenAy)) {
+            toplamYatirim += y.miktar;
+        }
+    });
+
+    document.getElementById("gelirGoster").innerText = gelir;
+    document.getElementById("toplamHarcama").innerText = toplamHarcama;
+    document.getElementById("toplamYatirim").innerText = toplamYatirim;
+    document.getElementById("kalanPara").innerText =
+        gelir - toplamHarcama - toplamYatirim;
+}
+
+function verileriSil() {
+    localStorage.clear();
+    harcamalar = [];
+    yatirimlar = [];
+    gelir = 0;
+    listele();
+}
+
+listele();
+</script>
+
+</body>
+</html>
